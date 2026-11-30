@@ -10,7 +10,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install static x64 dependencies
         shell: pwsh
         run: '& "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install detours rapidjson --triplet=x64-windows-static'
@@ -18,7 +18,26 @@ jobs:
         shell: pwsh
         run: cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF
       - name: Compile and link
-        run: cmake --build build --config Release --target IbInputSimulator --parallel 2
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target IbInputSimulator --parallel 2 2>&1 | Tee-Object -Variable buildOutput
+          $result = $LASTEXITCODE
+          if ($result -ne 0) {
+            $buildOutput | Select-String 'error|fatal|failed' | Select-Object -First 12 | ForEach-Object { Write-Output "::error::$_" }
+            exit $result
+          }
+      - name: Check Companion entry points on Windows
+        shell: pwsh
+        run: |
+          $path = (Resolve-Path build/Simulator/Release/IbInputSimulator.dll).Path
+          $dll = [Runtime.InteropServices.NativeLibrary]::Load($path)
+          try {
+            foreach ($name in 'IbSendInit','IbSendInput','IbSendDestroy') {
+              [void][Runtime.InteropServices.NativeLibrary]::GetExport($dll, $name)
+            }
+          } finally {
+            [Runtime.InteropServices.NativeLibrary]::Free($dll)
+          }
       - name: Stage output on build branch
         shell: pwsh
         run: |
