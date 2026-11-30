@@ -1,0 +1,31 @@
+name: Build Companion x64 DLL
+on:
+  push:
+    branches: [build/companion-x64-0aba4f4]
+    paths: ['.github/workflows/companion-x64.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install static x64 dependencies
+        shell: pwsh
+        run: '& "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install detours rapidjson --triplet=x64-windows-static'
+      - name: Configure Release DLL
+        shell: pwsh
+        run: cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF
+      - name: Compile and link
+        run: cmake --build build --config Release --target IbInputSimulator --parallel 2
+      - name: Stage output on build branch
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/Simulator/Release/IbInputSimulator.dll dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- dist/IbInputSimulator.dll
+          git commit -m "Build x64 Release DLL from 0aba4f4"
+          git push origin HEAD:refs/heads/build/companion-x64-0aba4f4
