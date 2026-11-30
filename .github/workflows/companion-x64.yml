@@ -16,7 +16,7 @@ jobs:
         run: '& "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install detours rapidjson --triplet=x64-windows-static'
       - name: Configure Release DLL
         shell: pwsh
-        run: cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF
+        run: cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" "-DDETOURS_LIBRARY=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows-static/lib/detours.lib" -DVCPKG_TARGET_TRIPLET=x64-windows-static -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF
       - name: Compile and link
         shell: pwsh
         run: |
